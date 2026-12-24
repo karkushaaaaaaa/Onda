@@ -1,0 +1,32 @@
+name: Sonara IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build for iPhone
+        run: |
+          set -euo pipefail
+          unzip -q Sonara-iOS.zip
+          xcodebuild -project Sonara/Sonara.xcodeproj -target Sonara -configuration Release -sdk iphoneos ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/products" build
+          mkdir Payload
+          ditto "$RUNNER_TEMP/products/Sonara.app" Payload/Sonara.app
+          plutil -lint Payload/Sonara.app/Info.plist
+          lipo -verify_arch arm64 Payload/Sonara.app/Sonara
+          zip -qry Sonara-unsigned.ipa Payload
+          unzip -tq Sonara-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sonara-iPhone
+          path: Sonara-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
